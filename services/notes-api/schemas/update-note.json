@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "UpdateNote",
+  "type": "object",
+  "properties": {
+    "content": { "type": "string", "maxLength": 20000 },
+    "attachment": { "type": ["string", "null"], "maxLength": 1024 }
+  },
+  "additionalProperties": false
+}

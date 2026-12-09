@@ -1,34 +1,35 @@
-import dynamoDb from "../../libs/dynamodb-lib";
-import { success, failure } from "../../libs/response-lib";
+import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import handler, { getUserId, parseBody } from '../../libs/handler-lib.js';
+import dynamoDb from '../../libs/dynamodb-lib.js';
+import { badRequest, notFound } from '../../libs/errors.js';
 
-export async function main(event, context) {
-  const data = JSON.parse(event.body);
-  const params = {
-    TableName: process.env.tableName,
-    // 'Key' defines the partition key and sort key of the item to be updated
-    // - 'userId': Identity Pool identity id of the authenticated user
-    // - 'noteId': path parameter
-    Key: {
-      userId: event.requestContext.identity.cognitoIdentityId,
-      noteId: event.pathParameters.id
-    },
-    // 'UpdateExpression' defines the attributes to be updated
-    // 'ExpressionAttributeValues' defines the value in the update expression
-    UpdateExpression: "SET content = :content, attachment = :attachment",
-    ExpressionAttributeValues: {
-      ":attachment": data.attachment || null,
-      ":content": data.content || null
-    },
-    // 'ReturnValues' specifies if and how to return the item's attributes,
-    // where ALL_NEW returns all attributes of the item after the update; you
-    // can inspect 'result' below to see how it works with different settings
-    ReturnValues: "ALL_NEW"
-  };
+export const main = handler(async (event) => {
+  const data = parseBody(event);
+  for (const field of ['content', 'attachment']) {
+    if (
+      data[field] !== undefined &&
+      data[field] !== null &&
+      typeof data[field] !== 'string'
+    ) {
+      throw badRequest(`"${field}" must be a string.`);
+    }
+  }
 
   try {
-    await dynamoDb.update(params);
-    return success({ status: true });
-  } catch (e) {
-    return failure({ status: false });
+    await dynamoDb.update({
+      TableName: process.env.TABLE_NAME,
+      Key: { userId: getUserId(event), noteId: event.pathParameters.id },
+      UpdateExpression: 'SET content = :content, attachment = :attachment',
+      // Only update notes that exist (do not create one by updating an unknown id).
+      ConditionExpression: 'attribute_exists(noteId)',
+      ExpressionAttributeValues: {
+        ':attachment': data.attachment || null,
+        ':content': data.content || null,
+      },
+    });
+  } catch (error) {
+    if (error instanceof ConditionalCheckFailedException) throw notFound();
+    throw error;
   }
-}
+  return { status: true };
+});

@@ -1,7 +1,10 @@
 service: notes-app-ext-notify-job
 
+# osls (Open Serverless, a maintained fork of Serverless Framework v3 -> v4 line): runs without a login or licence.
+frameworkVersion: '4'
+
 plugins:
-  - serverless-bundle
+  - serverless-esbuild
 
 custom: ${file(../../serverless.common.yml):custom}
 
@@ -10,26 +13,65 @@ package:
 
 provider:
   name: aws
-  runtime: nodejs12.x
+  runtime: nodejs24.x
+  architecture: arm64
   stage: dev
-  region: us-east-1
-  environment:
+  region: ${opt:region, 'us-east-1'}
+  memorySize: 256
+  timeout: 15
+  versionFunctions: false
+  logRetentionInDays: ${self:custom.logRetention.${self:custom.stage}, self:custom.logRetention.default}
+  tags:
+    app: notes-app-ext
     stage: ${self:custom.stage}
   tracing:
     lambda: true
-
-  iamRoleStatements:
-    - ${file(../../serverless.common.yml):lambdaPolicyXRay}
-    - Effect: Allow
-      Action:
-        - sns:Publish
-      Resource: '*'
+  environment:
+    NODE_OPTIONS: --enable-source-maps
+    # Phone number (E.164) that receives the SMS for each purchase. Never commit a real number.
+    ADMIN_PHONE_NUMBER: ${env:ADMIN_PHONE_NUMBER, ''}
 
 functions:
   notify:
+    description: Text the administrator when a note storage purchase is made
     handler: notify.main
+    role: NotifyLambdaRole
     events:
       - sns:
           arn: !ImportValue ${self:custom.stage}-ExtNotePurchasedTopicArn
           topicName: ${self:custom.stage}-note-purchased
 
+resources:
+  Resources:
+    NotifyLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: lambda.amazonaws.com
+              Action: sts:AssumeRole
+        Policies:
+          - PolicyName: ${self:service}-${self:custom.stage}-notify
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - logs:CreateLogStream
+                    - logs:PutLogEvents
+                  Resource:
+                    - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${self:service}-${self:custom.stage}-notify:*'
+                # X-Ray has no resource-level permissions: `*` is the only possible value (AWS documentation).
+                - Effect: Allow
+                  Action:
+                    - xray:PutTraceSegments
+                    - xray:PutTelemetryRecords
+                  Resource: '*'
+                # Texting a phone number cannot be scoped to a resource: SNS requires `*` for direct-to-phone publishes.
+                - Effect: Allow
+                  Action:
+                    - sns:Publish
+                  Resource: '*'

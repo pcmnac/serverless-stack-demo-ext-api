@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Billing",
+  "type": "object",
+  "properties": {
+    "storage": { "type": "integer", "minimum": 1, "maximum": 10000 },
+    "source": { "type": "string", "minLength": 1, "maxLength": 255 }
+  },
+  "required": ["storage", "source"],
+  "additionalProperties": false
+}

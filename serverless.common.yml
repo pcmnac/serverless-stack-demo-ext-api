@@ -1,15 +1,44 @@
+# Shared by every service: `custom: ${file(../../serverless.common.yml):custom}`.
 custom:
-  # Our stage is based on what is passed in when running serverless
-  # commands. Or falls back to what we have set in the provider section.
+  # The stage comes from `--stage`, or falls back to the provider default ("dev").
   stage: ${opt:stage, self:provider.stage}
   sstAppMapping:
     prod: prod
     dev: dev
+  # Name of the CDK app (serverless-stack-demo-ext-resources) that deploys the table and the Cognito pools:
+  # its stack outputs are imported with `!ImportValue`. (The name predates the move from SST to plain CDK.)
   sstApp: ${self:custom.sstAppMapping.${self:custom.stage}, self:custom.sstAppMapping.dev}-notes-ext-infra
 
-lambdaPolicyXRay:
-  Effect: Allow
-  Action:
-    - xray:PutTraceSegments
-    - xray:PutTelemetryRecords
-  Resource: "*"
+  # The only browser origin allowed to call the API (CORS). Set CORS_ORIGIN for your deployed client.
+  corsOrigin: ${env:CORS_ORIGIN, 'http://localhost:5173'}
+  cors:
+    origin: ${self:custom.corsOrigin}
+    headers:
+      - Content-Type
+      - Authorization
+      - X-Amz-Date
+      - X-Amz-Security-Token
+    allowCredentials: false
+
+  # CloudWatch log retention, in days.
+  logRetention:
+    prod: 90
+    default: 14
+
+  # SSM Parameter Store SecureStrings with the Stripe secret key (create them yourself; never put a key in this repo).
+  stripeKeyName:
+    prod: /stripeSecretKey/live
+    default: /stripeSecretKey/test
+
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node24
+    platform: node
+    format: esm
+    # Bundled ESM needs a real `require` for CommonJS dependencies (Stripe, X-Ray) and keeps the .mjs extension.
+    outputFileExtension: .mjs
+    banner:
+      js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);"
+    concurrency: 2

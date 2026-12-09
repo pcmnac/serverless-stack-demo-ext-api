@@ -1,27 +1,12 @@
-import dynamoDb from "../../libs/dynamodb-lib";
-import { success, failure } from "../../libs/response-lib";
+import handler, { getUserId } from '../../libs/handler-lib.js';
+import dynamoDb from '../../libs/dynamodb-lib.js';
+import { notFound } from '../../libs/errors.js';
 
-export async function main(event, context) {
-  const params = {
-    TableName: process.env.tableName,
-    // 'Key' defines the partition key and sort key of the item to be retrieved
-    // - 'userId': Identity Pool identity id of the authenticated user
-    // - 'noteId': path parameter
-    Key: {
-      userId: event.requestContext.identity.cognitoIdentityId,
-      noteId: event.pathParameters.id
-    }
-  };
-
-  try {
-    const result = await dynamoDb.get(params);
-    if (result.Item) {
-      // Return the retrieved item
-      return success(result.Item);
-    } else {
-      return failure({ status: false, error: "Item not found." });
-    }
-  } catch (e) {
-    return failure({ status: false });
-  }
-}
+export const main = handler(async (event) => {
+  const result = await dynamoDb.get({
+    TableName: process.env.TABLE_NAME,
+    Key: { userId: getUserId(event), noteId: event.pathParameters.id },
+  });
+  if (!result.Item) throw notFound();
+  return result.Item;
+});

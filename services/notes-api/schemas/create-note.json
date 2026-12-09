@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "CreateNote",
+  "type": "object",
+  "properties": {
+    "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "attachment": { "type": ["string", "null"], "maxLength": 1024 }
+  },
+  "required": ["content"],
+  "additionalProperties": false
+}

@@ -1,8 +1,10 @@
 service: notes-app-ext-notes-api
 
+# osls (Open Serverless, a maintained fork of Serverless Framework v3 -> v4 line): runs without a login or licence.
+frameworkVersion: '4'
+
 plugins:
-  - serverless-bundle
-  - serverless-offline
+  - serverless-esbuild # bundles each handler (and the AWS SDK v3 clients it imports) with esbuild
 
 custom: ${file(../../serverless.common.yml):custom}
 
@@ -11,117 +13,114 @@ package:
 
 provider:
   name: aws
-  runtime: nodejs12.x
+  runtime: nodejs24.x
+  architecture: arm64
   stage: dev
-  region: us-east-1
+  region: ${opt:region, 'us-east-1'}
+  memorySize: 256
+  timeout: 10
+  versionFunctions: false
+  logRetentionInDays: ${self:custom.logRetention.${self:custom.stage}, self:custom.logRetention.default}
+  tags:
+    app: notes-app-ext
+    stage: ${self:custom.stage}
   tracing:
     apiGateway: true
     lambda: true
-
-  # These environment variables are made available to our functions
-  # under process.env.
+  apiGateway:
+    shouldStartNameWithService: true
   environment:
-    stage: ${self:custom.stage}
-    tableName: !ImportValue ${self:custom.sstApp}-ExtTableName
-
-  iamRoleStatements:
-    - ${file(../../serverless.common.yml):lambdaPolicyXRay}
-    - Effect: Allow
-      Action:
-        - dynamodb:DescribeTable
-        - dynamodb:Query
-        - dynamodb:Scan
-        - dynamodb:GetItem
-        - dynamodb:PutItem
-        - dynamodb:UpdateItem
-        - dynamodb:DeleteItem
-      # Restrict our IAM role permissions to
-      # the specific table for the stage
-      Resource:
-        - !ImportValue ${self:custom.sstApp}-ExtTableArn
+    NODE_OPTIONS: --enable-source-maps
+    TABLE_NAME: !ImportValue ${self:custom.sstApp}-ExtTableName
+    CORS_ORIGIN: ${self:custom.corsOrigin}
 
 functions:
-  # Defines an HTTP API endpoint that calls the main function in create.js
-  # - path: url path is /notes
-  # - method: POST request
-  # - cors: enabled CORS (Cross-Origin Resource Sharing) for browser cross
-  #     domain api call
-  # - authorizer: authenticate using the AWS IAM role
   create:
+    description: Create a note for the caller
     handler: create.main
+    role: CreateLambdaRole
     events:
       - http:
           path: notes
           method: post
-          cors: true
+          cors: ${self:custom.cors}
+          # Every route needs signed-in (Cognito identity pool) AWS credentials.
           authorizer: aws_iam
+          request:
+            schemas:
+              application/json: ${file(schemas/create-note.json)}
 
   get:
-    # Defines an HTTP API endpoint that calls the main function in get.js
-    # - path: url path is /notes/{id}
-    # - method: GET request
+    description: Get one of the caller's notes
     handler: get.main
+    role: GetLambdaRole
     events:
       - http:
           path: notes/{id}
           method: get
-          cors: true
+          cors: ${self:custom.cors}
+          # Every route needs signed-in (Cognito identity pool) AWS credentials.
           authorizer: aws_iam
 
   list:
-    # Defines an HTTP API endpoint that calls the main function in list.js
-    # - path: url path is /notes
-    # - method: GET request
+    description: List the caller's notes
     handler: list.main
+    role: ListLambdaRole
     events:
       - http:
           path: notes
           method: get
-          cors: true
+          cors: ${self:custom.cors}
+          # Every route needs signed-in (Cognito identity pool) AWS credentials.
           authorizer: aws_iam
 
   update:
-    # Defines an HTTP API endpoint that calls the main function in update.js
-    # - path: url path is /notes/{id}
-    # - method: PUT request
+    description: Update one of the caller's notes
     handler: update.main
+    role: UpdateLambdaRole
     events:
       - http:
           path: notes/{id}
           method: put
-          cors: true
+          cors: ${self:custom.cors}
+          # Every route needs signed-in (Cognito identity pool) AWS credentials.
           authorizer: aws_iam
+          request:
+            schemas:
+              application/json: ${file(schemas/update-note.json)}
 
   delete:
-    # Defines an HTTP API endpoint that calls the main function in delete.js
-    # - path: url path is /notes/{id}
-    # - method: DELETE request
+    description: Delete one of the caller's notes
     handler: delete.main
+    role: DeleteLambdaRole
     events:
       - http:
           path: notes/{id}
           method: delete
-          cors: true
+          cors: ${self:custom.cors}
+          # Every route needs signed-in (Cognito identity pool) AWS credentials.
           authorizer: aws_iam
 
 resources:
-  # API Gateway Errors
+  # One least-privilege IAM role per function
+  - ${file(resources/iam-roles.cjs):roles}
+  # API Gateway errors (with CORS headers)
   - ${file(resources/api-gateway-errors.yml)}
-  # Cognito Identity Pool Policy
+  # Lets the Cognito identity pool's authenticated role invoke this API
   - ${file(resources/cognito-policy.yml)}
 
+  # The billing service attaches its route to this API.
   - Outputs:
       ApiGatewayRestApiId:
         Value:
           Ref: ApiGatewayRestApi
         Export:
           Name: ${self:custom.stage}-ExtApiGatewayRestApiId
-    
+
       ApiGatewayRestApiRootResourceId:
         Value:
-           Fn::GetAtt:
+          Fn::GetAtt:
             - ApiGatewayRestApi
-            - RootResourceId 
+            - RootResourceId
         Export:
           Name: ${self:custom.stage}-ExtApiGatewayRestApiRootResourceId
-

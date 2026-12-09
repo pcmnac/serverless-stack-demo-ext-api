@@ -1,19 +1,22 @@
+# API Gateway's own 4XX/5XX answers (unauthorized, validation failures, throttling...) must carry the CORS
+# headers too, otherwise the browser reports a CORS error instead of the real status. Same origin as the functions.
 Resources:
   GatewayResponseDefault4XX:
-    Type: 'AWS::ApiGateway::GatewayResponse'
+    Type: AWS::ApiGateway::GatewayResponse
     Properties:
       ResponseParameters:
-         gatewayresponse.header.Access-Control-Allow-Origin: "'*'"
-         gatewayresponse.header.Access-Control-Allow-Headers: "'*'"
+        gatewayresponse.header.Access-Control-Allow-Origin: "'${self:custom.corsOrigin}'"
+        gatewayresponse.header.Access-Control-Allow-Headers: "'Content-Type,Authorization,X-Amz-Date,X-Amz-Security-Token'"
       ResponseType: DEFAULT_4XX
       RestApiId:
-        Ref: 'ApiGatewayRestApi'
+        Ref: ApiGatewayRestApi
+
   GatewayResponseDefault5XX:
-    Type: 'AWS::ApiGateway::GatewayResponse'
+    Type: AWS::ApiGateway::GatewayResponse
     Properties:
       ResponseParameters:
-         gatewayresponse.header.Access-Control-Allow-Origin: "'*'"
-         gatewayresponse.header.Access-Control-Allow-Headers: "'*'"
+        gatewayresponse.header.Access-Control-Allow-Origin: "'${self:custom.corsOrigin}'"
+        gatewayresponse.header.Access-Control-Allow-Headers: "'Content-Type,Authorization,X-Amz-Date,X-Amz-Security-Token'"
       ResponseType: DEFAULT_5XX
       RestApiId:
-        Ref: 'ApiGatewayRestApi'
+        Ref: ApiGatewayRestApi

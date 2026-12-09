@@ -1,27 +1,52 @@
 {
   "name": "serverless-stack-demo-ext-api",
-  "version": "1.0.0",
-  "description": "[Serverless Stack](https://serverless-stack.com) is a free comprehensive guide to creating full-stack serverless applications. We create a [note taking app](https://demo2.serverless-stack.com) from scratch.",
-  "main": "config.js",
-  "dependencies": {
-    "aws-xray-sdk": "^2.3.6"
-  },
-  "devDependencies": {
-    "aws-sdk": "^2.541.0",
-    "serverless-bundle": "^1.2.5",
-    "serverless-offline": "^5.12.0"
-  },
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extended Serverless Stack notes backend: notes API, Stripe billing API and an SNS notification job on AWS Lambda (Serverless Framework).",
+  "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fwang/serverless-stack-demo-ext-api.git"
+    "url": "git+https://github.com/pcmnac/serverless-stack-demo-ext-api.git"
   },
-  "author": "",
-  "license": "ISC",
+  "homepage": "https://github.com/pcmnac/serverless-stack-demo-ext-api#readme",
   "bugs": {
-    "url": "https://github.com/fwang/serverless-stack-demo-ext-api/issues"
+    "url": "https://github.com/pcmnac/serverless-stack-demo-ext-api/issues"
   },
-  "homepage": "https://github.com/fwang/serverless-stack-demo-ext-api#readme"
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "packageManager": "npm@11.20.0",
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "package": "for s in notes-api billing-api notify-job; do (cd services/$s && osls package) || exit 1; done",
+    "check": "npm run lint && npm run format:check && npm run test && npm run package",
+    "deploy:notes-api": "cd services/notes-api && osls deploy",
+    "deploy:billing-api": "cd services/billing-api && osls deploy",
+    "deploy:notify-job": "cd services/notify-job && osls deploy"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "aws-sdk-client-mock": "4.1.0",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "osls": "4.10.0",
+    "prettier": "3.10.2",
+    "serverless-esbuild": "1.60.0",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1185.0",
+    "@aws-sdk/client-sns": "3.1185.0",
+    "@aws-sdk/client-ssm": "3.1185.0",
+    "@aws-sdk/lib-dynamodb": "3.1185.0",
+    "aws-xray-sdk-core": "3.12.0",
+    "stripe": "23.2.0"
+  }
 }

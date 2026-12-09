@@ -9,4 +9,4 @@ Do not open a public issue for a security problem. You will get a reply as soon 
 
 ## Supported versions
 
-Only the latest commit on `master` receives fixes (nothing here is published).
+Only the latest commit on `main` receives fixes (nothing here is published).

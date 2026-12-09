@@ -1,0 +1,4 @@
+.serverless
+.esbuild
+coverage
+package-lock.json
